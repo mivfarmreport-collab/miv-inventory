@@ -1584,18 +1584,25 @@
     // =========================================================================
     function injectPWAManifest() {
       try {
-        // Resolve uploaded icon URL relative to current page (or fallback to inline SVG)
-        const iconUrl = new URL('Gemini_Generated_Image_cc975942fafd7c41.jpeg', window.location.href).href;
+        // Use absolute URLs so Android/Chrome/TWA always matches the origin & scope cleanly
+        const origin = window.location.origin;
+        const basePath = window.location.pathname.replace(/[^/]*$/, '');
+        const fullScope = origin + basePath;
+        const iconUrl = new URL('Gemini_Generated_Image_cc975942fafd7c41.jpeg', fullScope).href;
+
         const manifest = {
+          id: fullScope,
           name: 'MIV Inventory Report',
           short_name: 'MIV Inventory',
           description: 'Automated Farm Inventory Report & Dropbox Cloud Sync',
-          start_url: window.location.pathname || './',
-          scope: './',
+          start_url: window.location.href,
+          scope: fullScope,
           display: 'standalone',
+          display_override: ['standalone', 'fullscreen'],
           orientation: 'portrait',
           background_color: '#4A148C',
           theme_color: '#4A148C',
+          prefer_related_applications: false,
           icons: [
             {
               src: iconUrl,
