@@ -1262,14 +1262,13 @@
                 <tbody class="divide-y divide-purple-50">
                   ${sortedItems.map(item => {
                     const snap = getItemStockSnapshot(farm.id, item.id);
-                    const isLow = snap.newQty <= (item.minStock || 0);
                     return `
                       <tr>
                         <td class="px-3 sm:px-4 py-2 font-semibold text-slate-800">${item.name} <span class="text-[10px] text-slate-400">(${item.unit})</span></td>
                         <td class="px-2 py-2 text-slate-500">${item.category}</td>
                         <td class="px-2 py-2 text-right font-semibold text-slate-500">${snap.prevQty}</td>
-                        <td class="px-3 sm:px-4 py-2 text-right font-extrabold ${isLow ? 'text-rose-600' : 'text-miv-900'}">
-                          ${snap.newQty} ${isLow ? '⚠️' : ''}
+                        <td class="px-3 sm:px-4 py-2 text-right font-extrabold text-miv-900">
+                          ${snap.newQty}
                         </td>
                       </tr>
                     `;
@@ -1335,8 +1334,7 @@
             lines.push(`_${cat}_`);
             items.forEach(item => {
               const snap = getItemStockSnapshot(farm.id, item.id);
-              const warn = snap.newQty <= (item.minStock || 0) ? ' ⚠️' : '';
-              lines.push(`• ${item.name}: Prev ${snap.prevQty} → *${snap.newQty} ${item.unit}*${warn}`);
+              lines.push(`• ${item.name}: Prev ${snap.prevQty} → *${snap.newQty} ${item.unit}*`);
             });
           }
         });
