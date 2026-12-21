@@ -890,189 +890,95 @@
       return [...items].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
     }
 
+    function sortItemsByCategoryThenName(items) {
+      const catOrder = { 'Medicine': 1, 'Vaccines': 2, 'Pesticides': 3 };
+      return [...items].sort((a, b) => {
+        const orderA = catOrder[a.category] || 99;
+        const orderB = catOrder[b.category] || 99;
+        if (orderA !== orderB) return orderA - orderB;
+        return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
+      });
+    }
+
     // =========================================================================
-    // TAB 1: DAILY ENTRY VIEW (JOTFORM-STYLE)
+    // TAB 1: DAILY INPUT (JOTFORM-STYLE)
     // =========================================================================
     function renderEntryView() {
-      const dateInput = document.getElementById('input-date');
-      if (dateInput && !dateInput.value) {
-        dateInput.value = new Date().toISOString().split('T')[0];
+      const dateEl = document.getElementById('input-date');
+      if (dateEl && !dateEl.value) {
+        dateEl.value = new Date().toISOString().split('T')[0];
+      }
+      if (!db.farms.find(f => f.id === selectedFarmId) && db.farms.length) {
+        selectedFarmId = db.farms[0].id;
       }
 
-      if (!db.farms.some(f => f.id === selectedFarmId)) {
-        selectedFarmId = db.farms[0]?.id || '';
+      const farmPills = document.getElementById('farm-pills');
+      if (farmPills) {
+        farmPills.innerHTML = db.farms.map(f => {
+          const active = f.id === selectedFarmId;
+          return `<button onclick="selectFarm('${f.id}')" class="ripple px-3.5 py-2 rounded-full text-xs font-bold border transition ${active ? 'bg-miv-700 text-white border-miv-700 shadow-sm' : 'bg-white text-miv-800 border-purple-200 hover:bg-miv-50'}">${f.name}</button>`;
+        }).join('');
       }
-
-      // Farm Pills
-      document.getElementById('farm-pills').innerHTML = db.farms.map(f => {
-        const active = f.id === selectedFarmId;
-        return `<button onclick="selectFarm('${f.id}')" class="ripple px-3.5 py-2 rounded-full text-xs font-bold transition ${active ? 'bg-miv-700 text-white shadow-md shadow-purple-400/30' : 'bg-miv-50 text-miv-800 border border-purple-200 hover:bg-miv-100'}">${f.name}</button>`;
-      }).join('');
 
       renderEntryItems();
     }
 
     function selectFarm(farmId) {
       selectedFarmId = farmId;
-      lastLocalDraft = {};
-      renderEntryView();
-    }
-
-    function openUserAddItemModal() {
-      openModal(`
-        <div class="p-4 bg-gradient-to-r from-miv-800 to-miv-600 text-white flex items-center justify-between shrink-0">
-          <div>
-            <h3 class="text-sm font-extrabold">Add New Inventory Item</h3>
-            <p class="text-[11px] text-purple-200">Saved to inventory &amp; synced to Dropbox</p>
-          </div>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center">&times;</button>
-        </div>
-        <div class="p-4 space-y-3 text-xs">
-          <div>
-            <label class="block font-bold text-miv-900 mb-1">Item Name *</label>
-            <input id="uadd-name" type="text" placeholder="e.g. Doxycycline 20%" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block font-bold text-miv-900 mb-1">Category</label>
-              <select id="uadd-cat" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500">
-                <option value="Medicine">Medicine</option>
-                <option value="Vaccines">Vaccines</option>
-                <option value="Pesticides">Pesticides</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-miv-900 mb-1">Unit</label>
-              <select id="uadd-unit" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500">
-                ${db.units.map(u => `<option value="${u}">${u}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">Initial / Prev Stock</label>
-              <input id="uadd-prev" type="number" step="any" min="0" inputmode="decimal" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
-            </div>
-            <div>
-              <label class="block font-bold text-miv-800 mb-1">New Count (Optional)</label>
-              <input id="uadd-new" type="number" step="any" min="0" inputmode="decimal" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-miv-50/40 focus:outline-none focus:ring-2 focus:ring-miv-500" />
-            </div>
-          </div>
-          <div class="flex gap-2 justify-end pt-2">
-            <button onclick="closeModal()" class="px-4 py-2 rounded-xl font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
-            <button onclick="submitUserAddItem()" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white font-bold hover:bg-miv-800">Add &amp; Save Item</button>
-          </div>
-        </div>
-      `);
-      setTimeout(() => document.getElementById('uadd-name')?.focus(), 50);
-    }
-
-    async function submitUserAddItem() {
-      const name = (document.getElementById('uadd-name').value || '').trim();
-      if (!name) return showToast('Please enter an item name', 'error');
-      const category = document.getElementById('uadd-cat').value;
-      const unit = document.getElementById('uadd-unit').value;
-      const prevRaw = document.getElementById('uadd-prev').value;
-      const newRaw = document.getElementById('uadd-new').value;
-      const prevQty = (prevRaw !== '' && !isNaN(prevRaw)) ? Number(prevRaw) : 0;
-      const newQty = (newRaw !== '' && !isNaN(newRaw)) ? Number(newRaw) : prevQty;
-
-      const newItem = {
-        id: 'i-' + Date.now(),
-        name,
-        category,
-        unit,
-        minStock: 0
-      };
-      db.items.push(newItem);
-
-      // Seed initial stock into latest log for selected farm so it appears immediately as Prev/New
-      if (selectedFarmId && (prevQty !== 0 || newRaw !== '')) {
-        const latestLog = getLatestFarmLog(selectedFarmId);
-        if (latestLog && Array.isArray(latestLog.entries)) {
-          latestLog.entries.push({
-            itemId: newItem.id,
-            itemName: newItem.name,
-            category: newItem.category,
-            unit: newItem.unit,
-            prevQty: prevQty,
-            newQty: prevQty
-          });
-        }
-        if (newRaw !== '' && !isNaN(newRaw)) {
-          lastLocalDraft[newItem.id] = String(newQty);
-        }
-      }
-
-      closeModal();
-      await syncToDropbox(false);
-      renderEntryItems();
-      showToast(`"${name}" added to ${category}!`, 'success');
-    }
-
-    function selectFarm(farmId) {
-      selectedFarmId = farmId;
-      lastLocalDraft = {};
-      renderEntryView();
-    }
-
-    function selectHouse(house) {
-      selectedHouse = house;
       renderEntryView();
     }
 
     function renderEntryItems() {
       const container = document.getElementById('entry-items-container');
+      if (!container) return;
       const latestLog = getLatestFarmLog(selectedFarmId);
-      const prevDateText = latestLog ? latestLog.date : 'No prior log';
-      document.getElementById('entry-last-date').textContent = prevDateText;
+      const lastDateEl = document.getElementById('entry-last-date');
+      if (lastDateEl) lastDateEl.textContent = latestLog ? latestLog.date : 'No reports yet';
 
       const categories = [
-        { key: 'Medicine', badge: 'bg-purple-100 text-purple-800', icon: 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z' },
-        { key: 'Vaccines', badge: 'bg-indigo-100 text-indigo-800', icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' },
-        { key: 'Pesticides', badge: 'bg-fuchsia-100 text-fuchsia-800', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z' }
+        { name: 'Medicine', badge: 'bg-purple-100 text-purple-800', icon: '💊' },
+        { name: 'Vaccines', badge: 'bg-indigo-100 text-indigo-800', icon: '💉' },
+        { name: 'Pesticides', badge: 'bg-fuchsia-100 text-fuchsia-800', icon: '🛡️' }
       ];
 
       container.innerHTML = categories.map(cat => {
-        const items = sortItemsAlpha(db.items.filter(i => i.category === cat.key));
+        const items = sortItemsAlpha(db.items.filter(i => i.category === cat.name));
         if (!items.length) return '';
         return `
           <div class="bg-white rounded-2xl card-elev overflow-hidden">
-            <div class="px-4 py-2.5 bg-miv-50/70 border-b border-purple-100 flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-miv-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${cat.icon}"/></svg>
-                <h3 class="text-xs font-extrabold text-miv-900 uppercase tracking-wide">${cat.key}</h3>
+            <div class="px-4 py-2.5 bg-miv-50 border-b border-purple-100 flex items-center justify-between">
+              <div class="flex items-center gap-2 font-extrabold text-sm text-miv-900">
+                <span>${cat.icon}</span> ${cat.name}
               </div>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${cat.badge}">${items.length} items</span>
             </div>
             <div class="divide-y divide-purple-50">
               ${items.map(item => {
-                const prev = getPrevQtyForItem(selectedFarmId, item.id);
-                const draftVal = lastLocalDraft[item.id] !== undefined ? lastLocalDraft[item.id] : '';
+                const prevQty = getPrevQtyForItem(selectedFarmId, item.id);
+                const draftVal = lastLocalDraft[`${selectedFarmId}_${item.id}`] ?? '';
                 return `
-                  <div class="p-3.5 flex items-center justify-between gap-3">
+                  <div class="p-3.5 sm:px-4 flex items-center justify-between gap-3">
                     <div class="min-w-0 flex-1">
                       <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${item.name}</div>
-                      <div class="flex items-center gap-2 mt-0.5">
-                        <span class="text-[10px] font-semibold text-slate-400">${item.unit}</span>
-                        <span id="var-${item.id}" class="text-[10px] font-bold"></span>
-                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">Unit: <span class="font-semibold text-miv-700">${item.unit}</span></div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                      <div class="text-center">
+                      <div class="text-center px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 min-w-[66px]">
                         <div class="text-[9px] font-bold text-slate-400 uppercase">Prev</div>
-                        <div class="w-14 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-extrabold">${prev}</div>
-                        <div class="text-[8px] font-medium text-slate-400 leading-tight mt-0.5">${latestLog ? latestLog.date : '-'}</div>
+                        <div class="text-xs font-extrabold text-slate-700">${prevQty}</div>
+                        <div class="text-[8px] font-medium text-slate-400 leading-tight">${latestLog ? latestLog.date : 'No date'}</div>
                       </div>
                       <div class="text-center">
-                        <div class="text-[9px] font-bold text-miv-700 uppercase">New</div>
-                        <input type="number" step="any" min="0" inputmode="decimal"
-                          id="qty-${item.id}"
-                          data-prev="${prev}"
+                        <div class="text-[9px] font-bold text-miv-600 uppercase mb-0.5">New Count</div>
+                        <input
+                          type="number"
+                          step="any"
+                          data-item-id="${item.id}"
                           value="${draftVal}"
-                          placeholder="${prev}"
-                          oninput="onQtyInput('${item.id}', ${prev}, this.value)"
-                          class="w-16 py-1.5 px-2 rounded-lg border-2 border-purple-200 bg-miv-50/40 text-center text-xs font-extrabold text-miv-900 focus:outline-none focus:border-miv-600 focus:bg-white transition" />
+                          oninput="handleDraftInput('${item.id}', this.value)"
+                          placeholder="${prevQty}"
+                          class="entry-qty-input w-20 px-2.5 py-1.5 rounded-xl border-2 border-purple-200 bg-miv-50/40 text-center text-sm font-extrabold text-miv-900 focus:outline-none focus:border-miv-600 focus:bg-white transition"
+                        />
                       </div>
                     </div>
                   </div>
@@ -1084,42 +990,90 @@
       }).join('');
     }
 
-    function onQtyInput(itemId, prev, val) {
-      lastLocalDraft[itemId] = val;
-      const badge = document.getElementById(`var-${itemId}`);
-      if (val === '' || isNaN(val)) {
-        badge.textContent = '';
-        return;
+    function handleDraftInput(itemId, value) {
+      lastLocalDraft[`${selectedFarmId}_${itemId}`] = value;
+    }
+
+    function openUserAddItemModal() {
+      openModal(`
+        <div class="p-4 bg-gradient-to-r from-miv-800 to-miv-600 text-white flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-sm font-extrabold">Add New Item</h3>
+            <p class="text-[11px] text-purple-200">Item will appear in current &amp; future entries</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">&times;</button>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="font-bold text-miv-900 block mb-1">Item Name</label>
+            <input id="u-item-name" type="text" placeholder="e.g. Doxycycline 20%" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="font-bold text-miv-900 block mb-1">Category</label>
+              <select id="u-item-cat" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white">
+                <option value="Medicine">Medicine</option>
+                <option value="Vaccines">Vaccines</option>
+                <option value="Pesticides">Pesticides</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-miv-900 block mb-1">Unit</label>
+              <select id="u-item-unit" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white">
+                ${db.units.map(u => `<option value="${u}">${u}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="font-bold text-miv-900 block mb-1">Initial / New Count (Optional)</label>
+            <input id="u-item-qty" type="number" step="any" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
+          </div>
+          <div class="flex gap-2 justify-end pt-1">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl font-bold text-slate-500">Cancel</button>
+            <button onclick="saveUserNewItem()" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white font-bold">Add Item</button>
+          </div>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('u-item-name')?.focus(), 50);
+    }
+
+    async function saveUserNewItem() {
+      const name = document.getElementById('u-item-name').value.trim();
+      if (!name) return showToast('Please enter item name', 'error');
+      const newItem = {
+        id: 'i-' + Date.now(),
+        name,
+        category: document.getElementById('u-item-cat').value,
+        unit: document.getElementById('u-item-unit').value,
+        minStock: 0
+      };
+      const qtyVal = document.getElementById('u-item-qty').value;
+      if (qtyVal !== '' && !isNaN(qtyVal)) {
+        lastLocalDraft[`${selectedFarmId}_${newItem.id}`] = qtyVal;
       }
-      const diff = Number(val) - Number(prev);
-      if (diff < 0) {
-        badge.className = 'text-[10px] font-bold text-rose-600';
-        badge.textContent = `${diff} Used`;
-      } else if (diff > 0) {
-        badge.className = 'text-[10px] font-bold text-emerald-600';
-        badge.textContent = `+${diff} Added`;
-      } else {
-        badge.className = 'text-[10px] font-bold text-slate-400';
-        badge.textContent = 'No change';
-      }
+      db.items.push(newItem);
+      closeModal();
+      renderEntryItems();
+      await syncToDropbox(false);
+      showToast('Item added & synced!', 'success');
     }
 
     async function submitInventoryReport() {
       const farm = db.farms.find(f => f.id === selectedFarmId);
-      if (!farm) return showToast('Please select a farm', 'error');
       const date = document.getElementById('input-date').value || new Date().toISOString().split('T')[0];
+      if (!farm) return showToast('Please select a farm first', 'error');
 
       const entries = db.items.map(item => {
-        const prev = getPrevQtyForItem(farm.id, item.id);
-        const raw = document.getElementById(`qty-${item.id}`)?.value;
-        const newQty = (raw !== undefined && raw !== '' && !isNaN(raw)) ? Number(raw) : prev;
+        const prevQty = getPrevQtyForItem(farm.id, item.id);
+        const draftVal = lastLocalDraft[`${farm.id}_${item.id}`];
+        const newQty = (draftVal !== undefined && draftVal !== '' && !isNaN(draftVal)) ? Number(draftVal) : prevQty;
         return {
           itemId: item.id,
           itemName: item.name,
           category: item.category,
           unit: item.unit,
-          prevQty: prev,
-          newQty: newQty
+          prevQty,
+          newQty
         };
       });
 
@@ -1134,89 +1088,79 @@
       };
 
       db.logs.unshift(newLog);
-      lastLocalDraft = {};
+      // Clear draft for this farm after submit
+      db.items.forEach(item => { delete lastLocalDraft[`${farm.id}_${item.id}`]; });
+
       await syncToDropbox(false);
-      showToast(`Inventory submitted for ${farm.name}!`, 'success');
       renderEntryItems();
+      showToast(`Report submitted for ${farm.name}!`, 'success');
     }
 
     // =========================================================================
     // TAB 2: MY LOGS
     // =========================================================================
     function renderLogsView() {
-      const sel = document.getElementById('log-filter-farm');
-      const prevVal = sel.value;
-      sel.innerHTML = `<option value="">All Farms</option>` + db.farms.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
-      sel.value = prevVal;
+      const farmSel = document.getElementById('log-filter-farm');
+      if (farmSel) {
+        const prev = farmSel.value;
+        farmSel.innerHTML = `<option value="">All Farms</option>` + db.farms.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+        farmSel.value = prev;
+      }
       renderLogs();
     }
 
     function renderLogs() {
-      const q = (document.getElementById('log-search').value || '').toLowerCase();
-      const farmId = document.getElementById('log-filter-farm').value;
-      const date = document.getElementById('log-filter-date').value;
+      const container = document.getElementById('logs-list');
+      if (!container) return;
+      const search = (document.getElementById('log-search')?.value || '').toLowerCase();
+      const filterFarm = document.getElementById('log-filter-farm')?.value || '';
+      const filterDate = document.getElementById('log-filter-date')?.value || '';
 
       const filtered = db.logs.filter(l => {
-        if (farmId && l.farmId !== farmId) return false;
-        if (date && l.date !== date) return false;
-        if (q) {
+        if (filterFarm && l.farmId !== filterFarm) return false;
+        if (filterDate && l.date !== filterDate) return false;
+        if (search) {
           const hay = `${l.farmName} ${l.date} ${(l.entries || []).map(e => e.itemName).join(' ')}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!hay.includes(search)) return false;
         }
         return true;
       }).sort((a, b) => (b.date + b.timestamp).localeCompare(a.date + a.timestamp));
 
-      const list = document.getElementById('logs-list');
       if (!filtered.length) {
-        list.innerHTML = `<div class="bg-white rounded-2xl card-elev p-8 text-center text-xs text-slate-400">No inventory logs found.</div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl card-elev p-8 text-center text-xs text-slate-400 font-semibold">No inventory logs found.</div>`;
         return;
       }
 
-      list.innerHTML = filtered.map(log => {
-        const medCount = (log.entries || []).filter(e => e.category === 'Medicine').length;
-        const vacCount = (log.entries || []).filter(e => e.category === 'Vaccines').length;
-        const pesCount = (log.entries || []).filter(e => e.category === 'Pesticides').length;
-        return `
-          <div class="bg-white rounded-2xl card-elev overflow-hidden">
-            <div class="p-4 flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-extrabold text-miv-900">${log.farmName}</span>
-                </div>
-                <div class="text-[11px] text-slate-500 mt-0.5">${log.date} &bull; ${(log.entries || []).length} items</div>
-                <div class="flex gap-1.5 mt-2 flex-wrap">
-                  <span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 text-[10px] font-semibold">Med: ${medCount}</span>
-                  <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">Vac: ${vacCount}</span>
-                  <span class="px-2 py-0.5 rounded bg-fuchsia-50 text-fuchsia-700 text-[10px] font-semibold">Pest: ${pesCount}</span>
-                </div>
-              </div>
-              <div class="flex gap-1.5 shrink-0">
-                <button onclick="requestAmendLog('${log.id}')" class="px-2.5 py-1.5 rounded-lg bg-miv-100 text-miv-800 text-[11px] font-bold hover:bg-miv-200">Amend</button>
-                <button onclick="requestDeleteLog('${log.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold hover:bg-rose-100">Delete</button>
-              </div>
+      container.innerHTML = filtered.map(log => `
+        <div class="bg-white rounded-2xl card-elev p-4">
+          <div class="flex items-start justify-between gap-2 mb-2.5">
+            <div>
+              <div class="text-sm font-extrabold text-miv-900">${log.farmName}</div>
+              <div class="text-[11px] text-slate-500">📅 ${log.date} &bull; ${log.entries?.length || 0} items</div>
             </div>
-            <details class="border-t border-purple-50 bg-miv-50/30">
-              <summary class="px-4 py-2 text-[11px] font-bold text-miv-700 cursor-pointer select-none">View Item Details</summary>
-              <div class="px-4 pb-3 pt-1 divide-y divide-purple-100/60">
-                ${(log.entries || []).map(e => `
-                  <div class="py-1.5 flex items-center justify-between text-xs">
-                    <span class="font-medium text-slate-700">${e.itemName} <span class="text-[10px] text-slate-400">(${e.unit})</span></span>
-                    <span class="font-bold text-miv-900">${e.prevQty} &rarr; ${e.newQty}</span>
-                  </div>
-                `).join('')}
-              </div>
-            </details>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="requestAmendLog('${log.id}')" class="ripple px-2.5 py-1.5 rounded-lg bg-miv-100 text-miv-800 text-[11px] font-bold hover:bg-miv-200">Amend</button>
+              <button onclick="requestDeleteLog('${log.id}')" class="ripple px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold hover:bg-rose-100">Delete</button>
+            </div>
           </div>
-        `;
-      }).join('');
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+            ${sortItemsAlpha(log.entries || []).map(e => `
+              <div class="px-2.5 py-1.5 rounded-lg bg-miv-50/70 border border-purple-100 flex items-center justify-between gap-1">
+                <span class="truncate text-slate-700 font-medium">${e.itemName}</span>
+                <span class="font-extrabold text-miv-900 shrink-0">${e.newQty}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
     }
 
     function requestDeleteLog(logId) {
-      promptPassword('Delete Log Confirmation', async () => {
+      promptPassword('Delete Inventory Log', async () => {
         db.logs = db.logs.filter(l => l.id !== logId);
         await syncToDropbox(false);
         renderLogs();
-        showToast('Log deleted', 'info');
+        showToast('Log deleted & synced', 'info');
       });
     }
 
@@ -1281,7 +1225,7 @@
       document.getElementById('report-farms-container').innerHTML = farmsToShow.map(farm => {
         const latest = getLatestFarmLog(farm.id);
         const prevLog = getPreviousFarmLog(farm.id);
-        const sortedItems = sortItemsAlpha(db.items);
+        const sortedItems = sortItemsByCategoryThenName(db.items);
         return `
           <div class="bg-white rounded-2xl card-elev overflow-hidden print-card">
             <div class="px-4 py-3 bg-gradient-to-r from-miv-800 to-miv-600 text-white flex items-center justify-between gap-2">
