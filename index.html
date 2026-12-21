@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MIV Inventory Report</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            miv: {
+              50: '#F5F0FF',
+              100: '#EDE7F6',
+              200: '#D1C4E9',
+              300: '#B39DDB',
+              400: '#9575CD',
+              500: '#7C4DFF',
+              600: '#6A1B9A',
+              700: '#5E35B1',
+              800: '#4A148C',
+              900: '#311B92',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #EDE7F6;
+      color: #1f1b2e;
+      overflow-x: hidden;
+    }
+
+    /* Smooth scrollbar hiding for horizontal pill lists */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Material Ripple Effect */
+    .ripple {
+      position: relative;
+      overflow: hidden;
+      transform: translate3d(0, 0, 0);
+    }
+    .ripple::after {
+      content: "";
+      display: block;
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.35) 10%, transparent 10.01%);
+      background-repeat: no-repeat;
+      background-position: 50%;
+      transform: scale(10, 10);
+      opacity: 0;
+      transition: transform .45s, opacity .8s;
+    }
+    .ripple:active::after {
+      transform: scale(0, 0);
+      opacity: 0.4;
+      transition: 0s;
+    }
+
+    /* Tab fade transition */
+    .tab-panel { display: none; animation: fadeIn 0.22s ease-out; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Android elevation shadows */
+    .card-elev {
+      box-shadow: 0 2px 10px rgba(74, 20, 140, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .bottom-nav-elev {
+      box-shadow: 0 -2px 14px rgba(74, 20, 140, 0.12);
+    }
+
+    /* Print Styles for Executive PDF Report */
+    @media print {
+      body { background: #ffffff !important; }
+      header, nav, .no-print, #toast-container, #modal-backdrop { display: none !important; }
+      main { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+      .tab-panel { display: none !important; }
+      #tab-report { display: block !important; }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #d1c4e9 !important;
+        break-inside: avoid;
+        margin-bottom: 16px !important;
+      }
+      .print-only { display: block !important; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== TOP APP BAR ==================== -->
+  <header class="sticky top-0 z-30 bg-gradient-to-r from-miv-800 via-miv-700 to-miv-600 text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <!-- App Title & Logo -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0 border border-white/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold leading-tight truncate">MIV Inventory Report</h1>
+          <p class="text-[11px] text-purple-200 leading-tight truncate">Automated Farm Management</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Role Switcher & Dropbox Sync Badge -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Role Toggle Pill -->
+        <button id="btn-role-toggle" onclick="toggleRolePrompt()" class="ripple flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-[11px] font-semibold transition">
+          <span id="role-dot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
+          <span id="role-label">User</span>
+        </button>
+
+        <!-- Sync Status Indicator Pill -->
+        <button id="btn-sync-status" onclick="openDropboxModal()" class="ripple flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white text-miv-800 text-[11px] font-bold shadow-sm hover:bg-miv-50 transition">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="sync-label">Local</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-4 pt-4 pb-24">
+
+    <!-- ==================== TAB 1: DAILY INPUT (JOTFORM-STYLE) ==================== -->
+    <section id="tab-entry" class="tab-panel active">
+      <!-- Jotform-style Purple Accent Header Card -->
+      <div class="bg-white rounded-2xl card-elev overflow-hidden mb-4 border-t-4 border-miv-700">
+        <div class="p-4 sm:p-5 bg-gradient-to-br from-miv-50 to-white border-b border-purple-100">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-full bg-miv-100 text-miv-700 text-[10px] font-bold uppercase tracking-wider mb-1.5">Daily Stock Entry</span>
+              <h2 class="text-lg font-extrabold text-miv-900">Inventory Count Form</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Select date & farm to auto-load previous stock numbers.</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[10px] font-semibold text-slate-400 uppercase">Last Synced</div>
+              <div id="entry-last-date" class="text-xs font-bold text-miv-700">Today</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 1: Inventory Date -->
+        <div class="p-4 sm:p-5 space-y-4">
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-bold text-miv-800 uppercase tracking-wide mb-1.5">
+              <span class="w-5 h-5 rounded-full bg-miv-700 text-white text-[10px] flex items-center justify-center">1</span>
+              Inventory Date
+            </label>
+            <input type="date" id="input-date" onchange="renderEntryItems()" class="w-full px-3.5 py-2.5 rounded-xl border border-purple-200 bg-miv-50/40 text-sm font-semibold text-miv-900 focus:outline-none focus:ring-2 focus:ring-miv-500 focus:bg-white transition" />
+          </div>
+
+          <!-- Step 2: Quick-Tap Farm / Group Pills -->
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-bold text-miv-800 uppercase tracking-wide mb-2">
+              <span class="w-5 h-5 rounded-full bg-miv-700 text-white text-[10px] flex items-center justify-center">2</span>
+              Select Group (Farm)
+            </label>
+            <div id="farm-pills" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categorized Inventory List Container -->
+      <div id="entry-items-container" class="space-y-4"></div>
+
+      <!-- Manual Add New Item Trigger (Moved below items, before Submit) -->
+      <div class="mt-5">
+        <button onclick="openUserAddItemModal()" class="ripple w-full py-2.5 px-3 rounded-xl bg-miv-50 hover:bg-miv-100 border border-dashed border-miv-400 text-miv-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <svg class="w-4 h-4 text-miv-700" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          + Add New Item (Not Listed)
+        </button>
+      </div>
+
+      <!-- Submit Inventory Report Button -->
+      <div class="mt-3">
+        <button onclick="submitInventoryReport()" class="ripple w-full py-3.5 rounded-2xl bg-gradient-to-r from-miv-700 via-miv-600 to-miv-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-purple-400/30 hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+          </svg>
+          SUBMIT INVENTORY REPORT
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MY LOGS ==================== -->
+    <section id="tab-logs" class="tab-panel">
+      <div class="bg-white rounded-2xl card-elev p-4 mb-4">
+        <h2 class="text-base font-extrabold text-miv-900 mb-3 flex items-center gap-2">
+          <svg class="w-5 h-5 text-miv-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          My Inventory Logs
+        </h2>
+
+        <!-- Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input type="text" id="log-search" oninput="renderLogs()" placeholder="Search farm, house, item..." class="px-3 py-2 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-miv-500" />
+          <select id="log-filter-farm" onchange="renderLogs()" class="px-3 py-2 rounded-xl border border-purple-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-miv-500"></select>
+          <input type="date" id="log-filter-date" onchange="renderLogs()" class="px-3 py-2 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-miv-500" />
+        </div>
+      </div>
+
+      <!-- Logs List -->
+      <div id="logs-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: EXECUTIVE REPORT ==================== -->
+    <section id="tab-report" class="tab-panel">
+      <!-- Print-only Header -->
+      <div class="print-only mb-4 pb-3 border-b-2 border-purple-800">
+        <h1 class="text-2xl font-extrabold text-purple-900">MIV INVENTORY EXECUTIVE REPORT</h1>
+        <p class="text-xs text-slate-600" id="print-meta">Generated automatically by MIV Inventory Report App</p>
+      </div>
+
+      <!-- Action Bar (Hidden when printing) -->
+      <div class="no-print bg-white rounded-2xl card-elev p-4 mb-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-miv-900">Executive Farm Report</h2>
+            <p class="text-xs text-slate-500">Latest stock overview by farm & category</p>
+          </div>
+          <select id="report-filter-farm" onchange="renderExecutiveReport()" class="px-3 py-2 rounded-xl border border-purple-200 text-xs font-semibold text-miv-800 bg-miv-50 focus:outline-none focus:ring-2 focus:ring-miv-500"></select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="shareReportWhatsApp()" class="ripple flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 15 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67Z"/></svg>
+            <span class="truncate">WhatsApp</span>
+          </button>
+          <button onclick="printExecutiveReport()" class="ripple flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-miv-700 hover:bg-miv-800 text-white text-xs font-bold shadow-sm transition">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span class="truncate">Print / PDF</span>
+          </button>
+          <button onclick="copyReportText()" class="ripple flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-miv-100 hover:bg-miv-200 text-miv-800 text-xs font-bold transition">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span class="truncate">Copy Text</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Farm Breakdown Cards -->
+      <div id="report-farms-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: ADMIN PANEL ==================== -->
+    <section id="tab-admin" class="tab-panel">
+      <div class="bg-white rounded-2xl card-elev p-4 mb-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-miv-900">Admin Management</h2>
+            <p class="text-xs text-slate-500">All changes auto-save & sync to Dropbox</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-miv-100 text-miv-700 text-[10px] font-bold">ADMIN</span>
+        </div>
+
+        <!-- Admin Sub-Tabs -->
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="switchAdminSubTab('farms')" id="asub-farms" class="asub-btn px-3 py-1.5 rounded-full text-xs font-bold bg-miv-700 text-white whitespace-nowrap">Farms</button>
+          <button onclick="switchAdminSubTab('items')" id="asub-items" class="asub-btn px-3 py-1.5 rounded-full text-xs font-bold bg-miv-100 text-miv-800 whitespace-nowrap">Items (M/V/P)</button>
+          <button onclick="switchAdminSubTab('units')" id="asub-units" class="asub-btn px-3 py-1.5 rounded-full text-xs font-bold bg-miv-100 text-miv-800 whitespace-nowrap">Units</button>
+          <button onclick="switchAdminSubTab('security')" id="asub-security" class="asub-btn px-3 py-1.5 rounded-full text-xs font-bold bg-miv-100 text-miv-800 whitespace-nowrap">Security</button>
+          <button onclick="switchTab('report')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">Generate Report</button>
+        </div>
+      </div>
+
+      <!-- Admin Content Area -->
+      <div id="admin-content"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white bottom-nav-elev border-t border-purple-100">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('entry')" id="nav-entry" class="nav-btn ripple flex flex-col items-center justify-center gap-0.5 text-miv-700 font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+        </svg>
+        <span class="text-[10px]">Entry</span>
+      </button>
+      <button onclick="switchTab('logs')" id="nav-logs" class="nav-btn ripple flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        <span class="text-[10px]">My Logs</span>
+      </button>
+      <button onclick="switchTab('report')" id="nav-report" class="nav-btn ripple flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        <span class="text-[10px]">Reports</span>
+      </button>
+      <button onclick="requestAdminTab()" id="nav-admin" class="nav-btn ripple flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span class="text-[10px]">Admin</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL BACKDROP ==================== -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div id="modal-content" class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"></div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & DEFAULT SEED DATA
+    // =========================================================================
+    const DB_STORAGE_KEY = 'miv_inventory_db_v1';
+    const DBX_CONFIG_KEY = 'miv_dropbox_config_v1';
+    const DBX_DATABASE_PATH = '/data/miv_catching_database.json';
+    const DBX_CATALOG_PATH = '/data/inventory.json';
+    const HOUSES = ['Store', 'H1', 'H2', 'H3', 'H4', 'H5'];
+
+    const DEFAULT_DB = {
+      adminPassword: '1234',
+      farms: [
+        { id: 'f1', name: 'MIV Farm A', code: 'FA' },
+        { id: 'f2', name: 'MIV Farm B', code: 'FB' },
+        { id: 'f3', name: 'MIV Breeder 1', code: 'BR1' },
+        { id: 'f4', name: 'Broiler 2', code: 'B2' },
+        { id: 'f5', name: 'Hatchery', code: 'HT' }
+      ],
+      units: ['Kg', 'Liter', 'Pcs', 'Bottle', 'Vial', 'Sack', 'Dose', 'Pack'],
+      items: [
+        { id: 'i1', name: 'Amoxicillin 50%', category: 'Medicine', unit: 'Kg', minStock: 10 },
+        { id: 'i2', name: 'Vitamin AD3E', category: 'Medicine', unit: 'Liter', minStock: 8 },
+        { id: 'i3', name: 'Electrolyte Plus', category: 'Medicine', unit: 'Pack', minStock: 15 },
+        { id: 'i4', name: 'ND+IB Vaccine', category: 'Vaccines', unit: 'Vial', minStock: 20 },
+        { id: 'i5', name: 'Gumboro IBD', category: 'Vaccines', unit: 'Vial', minStock: 15 },
+        { id: 'i6', name: 'Fowl Pox', category: 'Vaccines', unit: 'Bottle', minStock: 10 },
+        { id: 'i7', name: 'Cypermethrin 10%', category: 'Pesticides', unit: 'Liter', minStock: 6 },
+        { id: 'i8', name: 'Rat Bait Blocks', category: 'Pesticides', unit: 'Kg', minStock: 12 },
+        { id: 'i9', name: 'Disinfectant Glutaraldehyde', category: 'Pesticides', unit: 'Liter', minStock: 10 }
+      ],
+      logs: [
+        {
+          id: 'log-seed-1',
+          date: '2026-12-19',
+          farmId: 'f1',
+          farmName: 'MIV Farm A',
+          house: 'Store',
+          submittedBy: 'User',
+          timestamp: '2026-12-19T08:30:00.000Z',
+          entries: [
+            { itemId: 'i1', itemName: 'Amoxicillin 50%', category: 'Medicine', unit: 'Kg', prevQty: 25, newQty: 20 },
+            { itemId: 'i2', itemName: 'Vitamin AD3E', category: 'Medicine', unit: 'Liter', prevQty: 14, newQty: 12 },
+            { itemId: 'i3', itemName: 'Electrolyte Plus', category: 'Medicine', unit: 'Pack', prevQty: 30, newQty: 26 },
+            { itemId: 'i4', itemName: 'ND+IB Vaccine', category: 'Vaccines', unit: 'Vial', prevQty: 40, newQty: 32 },
+            { itemId: 'i5', itemName: 'Gumboro IBD', category: 'Vaccines', unit: 'Vial', prevQty: 22, newQty: 18 },
+            { itemId: 'i6', itemName: 'Fowl Pox', category: 'Vaccines', unit: 'Bottle', prevQty: 15, newQty: 14 },
+            { itemId: 'i7', itemName: 'Cypermethrin 10%', category: 'Pesticides', unit: 'Liter', prevQty: 10, newQty: 9 },
+            { itemId: 'i8', itemName: 'Rat Bait Blocks', category: 'Pesticides', unit: 'Kg', prevQty: 20, newQty: 16 },
+            { itemId: 'i9', itemName: 'Disinfectant Glutaraldehyde', category: 'Pesticides', unit: 'Liter', prevQty: 18, newQty: 15 }
+          ]
+        },
+        {
+          id: 'log-seed-2',
+          date: '2026-12-20',
+          farmId: 'f2',
+          farmName: 'MIV Farm B',
+          house: 'H1',
+          submittedBy: 'User',
+          timestamp: '2026-12-20T09:15:00.000Z',
+          entries: [
+            { itemId: 'i1', itemName: 'Amoxicillin 50%', category: 'Medicine', unit: 'Kg', prevQty: 12, newQty: 9 },
+            { itemId: 'i2', itemName: 'Vitamin AD3E', category: 'Medicine', unit: 'Liter', prevQty: 10, newQty: 7 },
+            { itemId: 'i3', itemName: 'Electrolyte Plus', category: 'Medicine', unit: 'Pack', prevQty: 20, newQty: 18 },
+            { itemId: 'i4', itemName: 'ND+IB Vaccine', category: 'Vaccines', unit: 'Vial', prevQty: 25, newQty: 21 },
+            { itemId: 'i5', itemName: 'Gumboro IBD', category: 'Vaccines', unit: 'Vial', prevQty: 12, newQty: 10 },
+            { itemId: 'i6', itemName: 'Fowl Pox', category: 'Vaccines', unit: 'Bottle', prevQty: 8, newQty: 8 },
+            { itemId: 'i7', itemName: 'Cypermethrin 10%', category: 'Pesticides', unit: 'Liter', prevQty: 8, newQty: 5 },
+            { itemId: 'i8', itemName: 'Rat Bait Blocks', category: 'Pesticides', unit: 'Kg', prevQty: 15, newQty: 14 },
+            { itemId: 'i9', itemName: 'Disinfectant Glutaraldehyde', category: 'Pesticides', unit: 'Liter', prevQty: 12, newQty: 11 }
+          ]
+        }
+      ],
+      lastUpdated: new Date().toISOString()
+    };
+
+    // =========================================================================
+    // APP STATE
+    // =========================================================================
+    let db = loadLocalDB();
+    let dbxConfig = loadDropboxConfig();
+    let currentRole = 'User'; // 'User' | 'Admin'
+    let selectedFarmId = db.farms[0]?.id || '';
+    let selectedHouse = 'Store';
+    let currentAdminSubTab = 'farms';
+    let pollTimer = null;
+    let isSyncing = false;
+    let lastLocalDraft = {}; // Keeps unsaved input numbers safe during background polling
+
+    // =========================================================================
+    // LOCAL STORAGE HELPERS
+    // =========================================================================
+    function loadLocalDB() {
+      try {
+        const raw = localStorage.getItem(DB_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.farms) && Array.isArray(parsed.items)) {
+            return parsed;
+          }
+        }
+      } catch (e) { console.warn('Local DB load error:', e); }
+      return JSON.parse(JSON.stringify(DEFAULT_DB));
+    }
+
+    function saveLocalDB() {
+      try {
+        db.lastUpdated = new Date().toISOString();
+        localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+      } catch (e) { console.warn('Local DB save error:', e); }
+    }
+
+    function loadDropboxConfig() {
+      try {
+        const raw = localStorage.getItem(DBX_CONFIG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { refreshToken: '', appKey: '', appSecret: '', accessToken: '', lastRev: '' };
+    }
+
+    function saveDropboxConfig() {
+      try { localStorage.setItem(DBX_CONFIG_KEY, JSON.stringify(dbxConfig)); } catch (e) {}
+    }
+
+    // =========================================================================
+    // UI HELPERS (TOAST & MODALS)
+    // =========================================================================
+    function showToast(msg, type = 'purple') {
+      const colors = {
+        purple: 'bg-miv-800 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.purple} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-center pointer-events-auto transition-all duration-300`;
+      el.textContent = msg;
+      const container = document.getElementById('toast-container');
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function openModal(html) {
+      const backdrop = document.getElementById('modal-backdrop');
+      document.getElementById('modal-content').innerHTML = html;
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    // Close modal when clicking backdrop
+    document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    });
+
+    function promptPassword(title, onSuccess) {
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-9 h-9 rounded-xl bg-miv-100 text-miv-700 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-miv-900">${title}</h3>
+              <p class="text-[11px] text-slate-500">Enter password (default: 1234)</p>
+            </div>
+          </div>
+          <input id="pwd-input" type="password" inputmode="numeric" placeholder="Enter password..." class="w-full px-3.5 py-2.5 rounded-xl border border-purple-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-miv-500 mb-3" />
+          <p id="pwd-error" class="text-xs text-rose-600 font-semibold hidden mb-2">Incorrect password. Please try again.</p>
+          <div class="flex gap-2 justify-end">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
+            <button id="pwd-submit" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white text-xs font-bold hover:bg-miv-800">Unlock</button>
+          </div>
+        </div>
+      `);
+      const input = document.getElementById('pwd-input');
+      const submitBtn = document.getElementById('pwd-submit');
+      setTimeout(() => input.focus(), 50);
+      const check = () => {
+        if (input.value === (db.adminPassword || '1234')) {
+          closeModal();
+          onSuccess();
+        } else {
+          document.getElementById('pwd-error').classList.remove('hidden');
+          input.value = '';
+          input.focus();
+        }
+      };
+      submitBtn.onclick = check;
+      input.onkeydown = (e) => { if (e.key === 'Enter') check(); };
+    }
+
+    // =========================================================================
+    // ROLE & NAVIGATION
+    // =========================================================================
+    function updateRoleUI() {
+      const label = document.getElementById('role-label');
+      const dot = document.getElementById('role-dot');
+      label.textContent = currentRole;
+      dot.className = currentRole === 'Admin' ? 'w-2 h-2 rounded-full bg-amber-300' : 'w-2 h-2 rounded-full bg-emerald-300';
+    }
+
+    function toggleRolePrompt() {
+      if (currentRole === 'Admin') {
+        currentRole = 'User';
+        updateRoleUI();
+        showToast('Switched to User Mode', 'info');
+        if (document.getElementById('tab-admin').classList.contains('active')) {
+          switchTab('entry');
+        }
+      } else {
+        promptPassword('Switch to Admin Mode', () => {
+          currentRole = 'Admin';
+          updateRoleUI();
+          showToast('Admin Mode Unlocked', 'success');
+        });
+      }
+    }
+
+    function requestAdminTab() {
+      if (currentRole === 'Admin') {
+        switchTab('admin');
+      } else {
+        promptPassword('Admin Panel Access', () => {
+          currentRole = 'Admin';
+          updateRoleUI();
+          switchTab('admin');
+        });
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`tab-${tabName}`).classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.remove('text-miv-700', 'font-bold');
+        b.classList.add('text-slate-400', 'font-semibold');
+      });
+      const activeNav = document.getElementById(`nav-${tabName}`);
+      if (activeNav) {
+        activeNav.classList.remove('text-slate-400', 'font-semibold');
+        activeNav.classList.add('text-miv-700', 'font-bold');
+      }
+
+      if (tabName === 'entry') renderEntryView();
+      if (tabName === 'logs') renderLogsView();
+      if (tabName === 'report') renderExecutiveReport();
+      if (tabName === 'admin') renderAdminContent();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // DROPBOX CONTENT API v2 INTEGRATION
+    // =========================================================================
+    function updateSyncBadge(status, text) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-label');
+      const map = {
+        synced: 'bg-emerald-500',
+        syncing: 'bg-sky-500 animate-pulse',
+        offline: 'bg-rose-500',
+        local: 'bg-amber-500'
+      };
+      dot.className = `w-2 h-2 rounded-full ${map[status] || map.local}`;
+      label.textContent = text;
+    }
+
+    function hasDropboxCredentials() {
+      return !!(dbxConfig.accessToken || (dbxConfig.refreshToken && dbxConfig.appKey));
+    }
+
+    async function getValidAccessToken() {
+      if (dbxConfig.refreshToken && dbxConfig.appKey) {
+        const body = new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: dbxConfig.refreshToken.trim(),
+          client_id: dbxConfig.appKey.trim()
+        });
+        if (dbxConfig.appSecret && dbxConfig.appSecret.trim()) {
+          body.append('client_secret', dbxConfig.appSecret.trim());
+        }
+        const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        if (!res.ok) throw new Error('Token refresh failed');
+        const data = await res.json();
+        dbxConfig.accessToken = data.access_token;
+        saveDropboxConfig();
+        return data.access_token;
+      }
+      if (dbxConfig.accessToken) return dbxConfig.accessToken.trim();
+      throw new Error('No Dropbox credentials');
+    }
+
+    async function dbxDownloadFile(path, token) {
+      const res = await fetch('https://content.dropboxapi.com/2/files/download', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Dropbox-API-Arg': JSON.stringify({ path })
+        }
+      });
+      if (!res.ok) return null;
+      const meta = JSON.parse(res.headers.get('Dropbox-API-Result') || '{}');
+      const text = await res.text();
+      return { data: JSON.parse(text), rev: meta.rev || '' };
+    }
+
+    async function dbxUploadFile(path, dataObj, token) {
+      const res = await fetch('https://content.dropboxapi.com/2/files/upload', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/octet-stream',
+          'Dropbox-API-Arg': JSON.stringify({ path, mode: 'overwrite', autorename: false, mute: true })
+        },
+        body: JSON.stringify(dataObj, null, 2)
+      });
+      if (!res.ok) throw new Error('Dropbox upload failed');
+      const meta = await res.json();
+      return meta.rev || '';
+    }
+
+    async function syncToDropbox(silent = false) {
+      saveLocalDB();
+      if (!hasDropboxCredentials()) {
+        updateSyncBadge('local', 'Local');
+        return;
+      }
+      if (isSyncing) return;
+      isSyncing = true;
+      updateSyncBadge('syncing', 'Syncing...');
+      try {
+        const token = await getValidAccessToken();
+        const rev = await dbxUploadFile(DBX_DATABASE_PATH, db, token);
+        dbxConfig.lastRev = rev;
+        saveDropboxConfig();
+        updateSyncBadge('synced', 'Synced');
+        if (!silent) showToast('Synced to Dropbox!', 'success');
+      } catch (e) {
+        console.warn('Sync error:', e);
+        updateSyncBadge('offline', 'Offline');
+        if (!silent) showToast('Saved locally (Dropbox offline)', 'error');
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function hydrateFromDropbox(isPoll = false) {
+      if (!hasDropboxCredentials()) {
+        updateSyncBadge('local', 'Local');
+        return;
+      }
+      if (isSyncing) return;
+      isSyncing = true;
+      if (!isPoll) updateSyncBadge('syncing', 'Loading...');
+      try {
+        const token = await getValidAccessToken();
+        // Auto-fetch primary database
+        const remote = await dbxDownloadFile(DBX_DATABASE_PATH, token);
+        if (remote && remote.data) {
+          if (!isPoll || remote.rev !== dbxConfig.lastRev) {
+            // Non-destructive merge: keep new remote logs without wiping local unsaved form draft
+            db = remote.data;
+            dbxConfig.lastRev = remote.rev;
+            saveLocalDB();
+            saveDropboxConfig();
+            refreshActiveTab();
+            if (!isPoll) showToast('Cloud data hydrated from Dropbox', 'success');
+          }
+        } else if (!isPoll) {
+          // Try auto-connecting to data/inventory.json as initial catalog
+          const cat = await dbxDownloadFile(DBX_CATALOG_PATH, token);
+          if (cat && cat.data && Array.isArray(cat.data.items)) {
+            db.items = cat.data.items;
+            if (Array.isArray(cat.data.farms)) db.farms = cat.data.farms;
+            saveLocalDB();
+            refreshActiveTab();
+          }
+          // Create primary database file
+          const rev = await dbxUploadFile(DBX_DATABASE_PATH, db, token);
+          dbxConfig.lastRev = rev;
+          saveDropboxConfig();
+        }
+        updateSyncBadge('synced', 'Synced');
+      } catch (e) {
+        console.warn('Hydrate error:', e);
+        updateSyncBadge('offline', 'Offline');
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function parseSyncLinkOnBoot() {
+      const hash = window.location.hash || '';
+      const match = hash.match(/sync=([^&]+)/);
+      if (match) {
+        try {
+          const decoded = JSON.parse(atob(decodeURIComponent(match[1])));
+          dbxConfig = {
+            refreshToken: decoded.refreshToken || '',
+            appKey: decoded.appKey || '',
+            appSecret: decoded.appSecret || '',
+            accessToken: decoded.accessToken || '',
+            lastRev: ''
+          };
+          saveDropboxConfig();
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          showToast('1-Tap Sync Link configured!', 'success');
+        } catch (e) { console.warn('Invalid sync link:', e); }
+      }
+    }
+
+    function generateSyncLink() {
+      const payload = {
+        refreshToken: document.getElementById('dbx-refresh').value.trim(),
+        appKey: document.getElementById('dbx-key').value.trim(),
+        appSecret: document.getElementById('dbx-secret').value.trim(),
+        accessToken: document.getElementById('dbx-access').value.trim()
+      };
+      const encoded = encodeURIComponent(btoa(JSON.stringify(payload)));
+      const url = `${window.location.origin}${window.location.pathname}#sync=${encoded}`;
+      copyToClipboard(url, '1-Tap Device Sync Link copied!');
+    }
+
+    function copyToClipboard(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || 'Copied to clipboard!', 'success');
+      } catch (e) {
+        showToast('Copy failed', 'error');
+      }
+      ta.remove();
+    }
+
+    function openDropboxModal() {
+      openModal(`
+        <div class="p-4 bg-gradient-to-r from-miv-800 to-miv-600 text-white flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-sm font-extrabold">Dropbox Cloud Sync</h3>
+            <p class="text-[11px] text-purple-200">Path: ${DBX_DATABASE_PATH}</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center">&times;</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-miv-50 border border-purple-200">
+            <div class="font-extrabold text-miv-900 mb-1">Permanent Refresh Token (Recommended &bull; Never Expires)</div>
+            <p class="text-[11px] text-slate-600 mb-2">Supports both PKCE (no secret) &amp; standard client_secret OAuth2 refresh.</p>
+            <div class="space-y-2">
+              <input id="dbx-refresh" type="text" value="${dbxConfig.refreshToken || ''}" placeholder="Refresh Token" class="w-full px-3 py-2 rounded-lg border border-purple-200 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500" />
+              <input id="dbx-key" type="text" value="${dbxConfig.appKey || ''}" placeholder="App Key (Client ID)" class="w-full px-3 py-2 rounded-lg border border-purple-200 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500" />
+              <input id="dbx-secret" type="password" value="${dbxConfig.appSecret || ''}" placeholder="App Secret (Optional for PKCE)" class="w-full px-3 py-2 rounded-lg border border-purple-200 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500" />
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-800 mb-1">Direct Access Token (Optional Fallback)</div>
+            <input id="dbx-access" type="password" value="${dbxConfig.accessToken || ''}" placeholder="sl.B..." class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500" />
+          </div>
+
+          <button onclick="generateSyncLink()" class="ripple w-full py-2.5 rounded-xl bg-miv-100 text-miv-800 font-bold hover:bg-miv-200 transition">
+            Copy 1-Tap New Device Sync Link
+          </button>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="saveAndHydrateDropbox()" class="ripple py-2.5 rounded-xl bg-miv-700 text-white font-bold hover:bg-miv-800 transition">Save &amp; Sync Now</button>
+            <button onclick="clearDropboxConfig()" class="ripple py-2.5 rounded-xl bg-rose-50 text-rose-700 font-bold hover:bg-rose-100 transition">Disconnect</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveAndHydrateDropbox() {
+      dbxConfig.refreshToken = document.getElementById('dbx-refresh').value.trim();
+      dbxConfig.appKey = document.getElementById('dbx-key').value.trim();
+      dbxConfig.appSecret = document.getElementById('dbx-secret').value.trim();
+      dbxConfig.accessToken = document.getElementById('dbx-access').value.trim();
+      saveDropboxConfig();
+      closeModal();
+      hydrateFromDropbox(false);
+    }
+
+    function clearDropboxConfig() {
+      dbxConfig = { refreshToken: '', appKey: '', appSecret: '', accessToken: '', lastRev: '' };
+      saveDropboxConfig();
+      updateSyncBadge('local', 'Local');
+      closeModal();
+      showToast('Disconnected from Dropbox', 'info');
+    }
+
+    function refreshActiveTab() {
+      if (document.getElementById('tab-entry').classList.contains('active')) renderEntryView();
+      if (document.getElementById('tab-logs').classList.contains('active')) renderLogsView();
+      if (document.getElementById('tab-report').classList.contains('active')) renderExecutiveReport();
+      if (document.getElementById('tab-admin').classList.contains('active')) renderAdminContent();
+    }
+
+    // =========================================================================
+    // HELPER: GET PREVIOUS INVENTORY FOR FARM
+    // =========================================================================
+    function getLatestFarmLog(farmId) {
+      const farmLogs = db.logs
+        .filter(l => l.farmId === farmId)
+        .sort((a, b) => (b.date + b.timestamp).localeCompare(a.date + a.timestamp));
+      return farmLogs[0] || null;
+    }
+
+    function getPreviousFarmLog(farmId) {
+      const farmLogs = db.logs
+        .filter(l => l.farmId === farmId)
+        .sort((a, b) => (b.date + b.timestamp).localeCompare(a.date + a.timestamp));
+      return farmLogs[1] || null;
+    }
+
+    function getPrevQtyForItem(farmId, itemId) {
+      const log = getLatestFarmLog(farmId);
+      if (!log) return 0;
+      const entry = (log.entries || []).find(e => e.itemId === itemId);
+      return entry ? Number(entry.newQty) : 0;
+    }
+
+    function getItemStockSnapshot(farmId, itemId) {
+      const log = getLatestFarmLog(farmId);
+      if (!log) return { prevQty: 0, newQty: 0, variance: 0 };
+      const entry = (log.entries || []).find(e => e.itemId === itemId);
+      if (!entry) return { prevQty: 0, newQty: 0, variance: 0 };
+      const prevQty = Number(entry.prevQty) || 0;
+      const newQty = Number(entry.newQty) || 0;
+      return { prevQty, newQty, variance: newQty - prevQty };
+    }
+
+    function sortItemsAlpha(items) {
+      return [...items].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+    }
+
+    // =========================================================================
+    // TAB 1: DAILY ENTRY VIEW (JOTFORM-STYLE)
+    // =========================================================================
+    function renderEntryView() {
+      const dateInput = document.getElementById('input-date');
+      if (dateInput && !dateInput.value) {
+        dateInput.value = new Date().toISOString().split('T')[0];
+      }
+
+      if (!db.farms.some(f => f.id === selectedFarmId)) {
+        selectedFarmId = db.farms[0]?.id || '';
+      }
+
+      // Farm Pills
+      document.getElementById('farm-pills').innerHTML = db.farms.map(f => {
+        const active = f.id === selectedFarmId;
+        return `<button onclick="selectFarm('${f.id}')" class="ripple px-3.5 py-2 rounded-full text-xs font-bold transition ${active ? 'bg-miv-700 text-white shadow-md shadow-purple-400/30' : 'bg-miv-50 text-miv-800 border border-purple-200 hover:bg-miv-100'}">${f.name}</button>`;
+      }).join('');
+
+      renderEntryItems();
+    }
+
+    function selectFarm(farmId) {
+      selectedFarmId = farmId;
+      lastLocalDraft = {};
+      renderEntryView();
+    }
+
+    function openUserAddItemModal() {
+      openModal(`
+        <div class="p-4 bg-gradient-to-r from-miv-800 to-miv-600 text-white flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-sm font-extrabold">Add New Inventory Item</h3>
+            <p class="text-[11px] text-purple-200">Saved to inventory &amp; synced to Dropbox</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center">&times;</button>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-miv-900 mb-1">Item Name *</label>
+            <input id="uadd-name" type="text" placeholder="e.g. Doxycycline 20%" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-miv-900 mb-1">Category</label>
+              <select id="uadd-cat" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500">
+                <option value="Medicine">Medicine</option>
+                <option value="Vaccines">Vaccines</option>
+                <option value="Pesticides">Pesticides</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-miv-900 mb-1">Unit</label>
+              <select id="uadd-unit" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white focus:outline-none focus:ring-2 focus:ring-miv-500">
+                ${db.units.map(u => `<option value="${u}">${u}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Initial / Prev Stock</label>
+              <input id="uadd-prev" type="number" step="any" min="0" inputmode="decimal" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
+            </div>
+            <div>
+              <label class="block font-bold text-miv-800 mb-1">New Count (Optional)</label>
+              <input id="uadd-new" type="number" step="any" min="0" inputmode="decimal" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-miv-50/40 focus:outline-none focus:ring-2 focus:ring-miv-500" />
+            </div>
+          </div>
+          <div class="flex gap-2 justify-end pt-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
+            <button onclick="submitUserAddItem()" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white font-bold hover:bg-miv-800">Add &amp; Save Item</button>
+          </div>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('uadd-name')?.focus(), 50);
+    }
+
+    async function submitUserAddItem() {
+      const name = (document.getElementById('uadd-name').value || '').trim();
+      if (!name) return showToast('Please enter an item name', 'error');
+      const category = document.getElementById('uadd-cat').value;
+      const unit = document.getElementById('uadd-unit').value;
+      const prevRaw = document.getElementById('uadd-prev').value;
+      const newRaw = document.getElementById('uadd-new').value;
+      const prevQty = (prevRaw !== '' && !isNaN(prevRaw)) ? Number(prevRaw) : 0;
+      const newQty = (newRaw !== '' && !isNaN(newRaw)) ? Number(newRaw) : prevQty;
+
+      const newItem = {
+        id: 'i-' + Date.now(),
+        name,
+        category,
+        unit,
+        minStock: 0
+      };
+      db.items.push(newItem);
+
+      // Seed initial stock into latest log for selected farm so it appears immediately as Prev/New
+      if (selectedFarmId && (prevQty !== 0 || newRaw !== '')) {
+        const latestLog = getLatestFarmLog(selectedFarmId);
+        if (latestLog && Array.isArray(latestLog.entries)) {
+          latestLog.entries.push({
+            itemId: newItem.id,
+            itemName: newItem.name,
+            category: newItem.category,
+            unit: newItem.unit,
+            prevQty: prevQty,
+            newQty: prevQty
+          });
+        }
+        if (newRaw !== '' && !isNaN(newRaw)) {
+          lastLocalDraft[newItem.id] = String(newQty);
+        }
+      }
+
+      closeModal();
+      await syncToDropbox(false);
+      renderEntryItems();
+      showToast(`"${name}" added to ${category}!`, 'success');
+    }
+
+    function selectFarm(farmId) {
+      selectedFarmId = farmId;
+      lastLocalDraft = {};
+      renderEntryView();
+    }
+
+    function selectHouse(house) {
+      selectedHouse = house;
+      renderEntryView();
+    }
+
+    function renderEntryItems() {
+      const container = document.getElementById('entry-items-container');
+      const latestLog = getLatestFarmLog(selectedFarmId);
+      const prevDateText = latestLog ? latestLog.date : 'No prior log';
+      document.getElementById('entry-last-date').textContent = prevDateText;
+
+      const categories = [
+        { key: 'Medicine', badge: 'bg-purple-100 text-purple-800', icon: 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z' },
+        { key: 'Vaccines', badge: 'bg-indigo-100 text-indigo-800', icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' },
+        { key: 'Pesticides', badge: 'bg-fuchsia-100 text-fuchsia-800', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z' }
+      ];
+
+      container.innerHTML = categories.map(cat => {
+        const items = sortItemsAlpha(db.items.filter(i => i.category === cat.key));
+        if (!items.length) return '';
+        return `
+          <div class="bg-white rounded-2xl card-elev overflow-hidden">
+            <div class="px-4 py-2.5 bg-miv-50/70 border-b border-purple-100 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-miv-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${cat.icon}"/></svg>
+                <h3 class="text-xs font-extrabold text-miv-900 uppercase tracking-wide">${cat.key}</h3>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${cat.badge}">${items.length} items</span>
+            </div>
+            <div class="divide-y divide-purple-50">
+              ${items.map(item => {
+                const prev = getPrevQtyForItem(selectedFarmId, item.id);
+                const draftVal = lastLocalDraft[item.id] !== undefined ? lastLocalDraft[item.id] : '';
+                return `
+                  <div class="p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${item.name}</div>
+                      <div class="flex items-center gap-2 mt-0.5">
+                        <span class="text-[10px] font-semibold text-slate-400">${item.unit}</span>
+                        <span id="var-${item.id}" class="text-[10px] font-bold"></span>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <div class="text-center">
+                        <div class="text-[9px] font-bold text-slate-400 uppercase">Prev</div>
+                        <div class="w-14 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-extrabold">${prev}</div>
+                        <div class="text-[8px] font-medium text-slate-400 leading-tight mt-0.5">${latestLog ? latestLog.date : '-'}</div>
+                      </div>
+                      <div class="text-center">
+                        <div class="text-[9px] font-bold text-miv-700 uppercase">New</div>
+                        <input type="number" step="any" min="0" inputmode="decimal"
+                          id="qty-${item.id}"
+                          data-prev="${prev}"
+                          value="${draftVal}"
+                          placeholder="${prev}"
+                          oninput="onQtyInput('${item.id}', ${prev}, this.value)"
+                          class="w-16 py-1.5 px-2 rounded-lg border-2 border-purple-200 bg-miv-50/40 text-center text-xs font-extrabold text-miv-900 focus:outline-none focus:border-miv-600 focus:bg-white transition" />
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function onQtyInput(itemId, prev, val) {
+      lastLocalDraft[itemId] = val;
+      const badge = document.getElementById(`var-${itemId}`);
+      if (val === '' || isNaN(val)) {
+        badge.textContent = '';
+        return;
+      }
+      const diff = Number(val) - Number(prev);
+      if (diff < 0) {
+        badge.className = 'text-[10px] font-bold text-rose-600';
+        badge.textContent = `${diff} Used`;
+      } else if (diff > 0) {
+        badge.className = 'text-[10px] font-bold text-emerald-600';
+        badge.textContent = `+${diff} Added`;
+      } else {
+        badge.className = 'text-[10px] font-bold text-slate-400';
+        badge.textContent = 'No change';
+      }
+    }
+
+    async function submitInventoryReport() {
+      const farm = db.farms.find(f => f.id === selectedFarmId);
+      if (!farm) return showToast('Please select a farm', 'error');
+      const date = document.getElementById('input-date').value || new Date().toISOString().split('T')[0];
+
+      const entries = db.items.map(item => {
+        const prev = getPrevQtyForItem(farm.id, item.id);
+        const raw = document.getElementById(`qty-${item.id}`)?.value;
+        const newQty = (raw !== undefined && raw !== '' && !isNaN(raw)) ? Number(raw) : prev;
+        return {
+          itemId: item.id,
+          itemName: item.name,
+          category: item.category,
+          unit: item.unit,
+          prevQty: prev,
+          newQty: newQty
+        };
+      });
+
+      const newLog = {
+        id: 'log-' + Date.now(),
+        date,
+        farmId: farm.id,
+        farmName: farm.name,
+        submittedBy: currentRole,
+        timestamp: new Date().toISOString(),
+        entries
+      };
+
+      db.logs.unshift(newLog);
+      lastLocalDraft = {};
+      await syncToDropbox(false);
+      showToast(`Inventory submitted for ${farm.name}!`, 'success');
+      renderEntryItems();
+    }
+
+    // =========================================================================
+    // TAB 2: MY LOGS
+    // =========================================================================
+    function renderLogsView() {
+      const sel = document.getElementById('log-filter-farm');
+      const prevVal = sel.value;
+      sel.innerHTML = `<option value="">All Farms</option>` + db.farms.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+      sel.value = prevVal;
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const q = (document.getElementById('log-search').value || '').toLowerCase();
+      const farmId = document.getElementById('log-filter-farm').value;
+      const date = document.getElementById('log-filter-date').value;
+
+      const filtered = db.logs.filter(l => {
+        if (farmId && l.farmId !== farmId) return false;
+        if (date && l.date !== date) return false;
+        if (q) {
+          const hay = `${l.farmName} ${l.date} ${(l.entries || []).map(e => e.itemName).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => (b.date + b.timestamp).localeCompare(a.date + a.timestamp));
+
+      const list = document.getElementById('logs-list');
+      if (!filtered.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl card-elev p-8 text-center text-xs text-slate-400">No inventory logs found.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(log => {
+        const medCount = (log.entries || []).filter(e => e.category === 'Medicine').length;
+        const vacCount = (log.entries || []).filter(e => e.category === 'Vaccines').length;
+        const pesCount = (log.entries || []).filter(e => e.category === 'Pesticides').length;
+        return `
+          <div class="bg-white rounded-2xl card-elev overflow-hidden">
+            <div class="p-4 flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-extrabold text-miv-900">${log.farmName}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${log.date} &bull; ${(log.entries || []).length} items</div>
+                <div class="flex gap-1.5 mt-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 text-[10px] font-semibold">Med: ${medCount}</span>
+                  <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">Vac: ${vacCount}</span>
+                  <span class="px-2 py-0.5 rounded bg-fuchsia-50 text-fuchsia-700 text-[10px] font-semibold">Pest: ${pesCount}</span>
+                </div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button onclick="requestAmendLog('${log.id}')" class="px-2.5 py-1.5 rounded-lg bg-miv-100 text-miv-800 text-[11px] font-bold hover:bg-miv-200">Amend</button>
+                <button onclick="requestDeleteLog('${log.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold hover:bg-rose-100">Delete</button>
+              </div>
+            </div>
+            <details class="border-t border-purple-50 bg-miv-50/30">
+              <summary class="px-4 py-2 text-[11px] font-bold text-miv-700 cursor-pointer select-none">View Item Details</summary>
+              <div class="px-4 pb-3 pt-1 divide-y divide-purple-100/60">
+                ${(log.entries || []).map(e => `
+                  <div class="py-1.5 flex items-center justify-between text-xs">
+                    <span class="font-medium text-slate-700">${e.itemName} <span class="text-[10px] text-slate-400">(${e.unit})</span></span>
+                    <span class="font-bold text-miv-900">${e.prevQty} &rarr; ${e.newQty}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function requestDeleteLog(logId) {
+      promptPassword('Delete Log Confirmation', async () => {
+        db.logs = db.logs.filter(l => l.id !== logId);
+        await syncToDropbox(false);
+        renderLogs();
+        showToast('Log deleted', 'info');
+      });
+    }
+
+    function requestAmendLog(logId) {
+      promptPassword('Amend Inventory Log', () => {
+        const log = db.logs.find(l => l.id === logId);
+        if (!log) return;
+        openModal(`
+          <div class="p-4 bg-miv-700 text-white flex items-center justify-between shrink-0">
+            <div>
+              <h3 class="text-sm font-extrabold">Amend Log: ${log.farmName}</h3>
+              <p class="text-[11px] text-purple-200">${log.date}</p>
+            </div>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">&times;</button>
+          </div>
+          <div class="p-4 overflow-y-auto space-y-2.5">
+            ${log.entries.map((e, idx) => `
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-800 truncate">${e.itemName}</div>
+                  <div class="text-[10px] text-slate-400">Prev: ${e.prevQty} ${e.unit}</div>
+                </div>
+                <input type="number" step="any" id="amend-${idx}" value="${e.newQty}" class="w-20 px-2 py-1.5 rounded-lg border border-purple-200 text-center font-bold text-miv-900" />
+              </div>
+            `).join('')}
+          </div>
+          <div class="p-4 border-t border-slate-100 flex gap-2 justify-end shrink-0">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500">Cancel</button>
+            <button onclick="saveAmendedLog('${log.id}')" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white text-xs font-bold">Save Changes</button>
+          </div>
+        `);
+      });
+    }
+
+    async function saveAmendedLog(logId) {
+      const log = db.logs.find(l => l.id === logId);
+      if (!log) return;
+      log.entries.forEach((e, idx) => {
+        const val = document.getElementById(`amend-${idx}`)?.value;
+        if (val !== undefined && val !== '' && !isNaN(val)) e.newQty = Number(val);
+      });
+      closeModal();
+      await syncToDropbox(false);
+      renderLogs();
+      showToast('Log amended & synced!', 'success');
+    }
+
+    // =========================================================================
+    // TAB 3: EXECUTIVE REPORT
+    // =========================================================================
+    function renderExecutiveReport() {
+      const sel = document.getElementById('report-filter-farm');
+      const prev = sel.value;
+      sel.innerHTML = `<option value="all">All Farms</option>` + db.farms.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+      if (prev) sel.value = prev;
+
+      const selectedFarm = sel.value;
+      const farmsToShow = selectedFarm === 'all' ? db.farms : db.farms.filter(f => f.id === selectedFarm);
+
+      document.getElementById('print-meta').textContent = `Generated: ${new Date().toLocaleString()} | Farms: ${farmsToShow.length}`;
+
+      document.getElementById('report-farms-container').innerHTML = farmsToShow.map(farm => {
+        const latest = getLatestFarmLog(farm.id);
+        const prevLog = getPreviousFarmLog(farm.id);
+        const sortedItems = sortItemsAlpha(db.items);
+        return `
+          <div class="bg-white rounded-2xl card-elev overflow-hidden print-card">
+            <div class="px-4 py-3 bg-gradient-to-r from-miv-800 to-miv-600 text-white flex items-center justify-between gap-2">
+              <div class="font-extrabold text-sm">${farm.name}</div>
+              <div class="text-[11px] text-purple-200 text-right">
+                ${prevLog ? `<span>Prev Bal: ${prevLog.date}</span> &bull; ` : ''}<span>${latest ? 'Updated: ' + latest.date : 'No reports yet'}</span>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead class="bg-miv-50 text-miv-900">
+                  <tr>
+                    <th class="text-left px-3 sm:px-4 py-2 font-bold">Item</th>
+                    <th class="text-left px-2 py-2 font-bold">Category</th>
+                    <th class="text-right px-2 py-2 font-bold">Prev Bal<div class="text-[9px] font-normal text-miv-600">${prevLog ? prevLog.date : (latest ? latest.date : 'No date')}</div></th>
+                    <th class="text-right px-3 sm:px-4 py-2 font-bold">New / Stock${latest ? `<div class="text-[9px] font-normal text-miv-600">${latest.date}</div>` : ''}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-purple-50">
+                  ${sortedItems.map(item => {
+                    const snap = getItemStockSnapshot(farm.id, item.id);
+                    const isLow = snap.newQty <= (item.minStock || 0);
+                    return `
+                      <tr>
+                        <td class="px-3 sm:px-4 py-2 font-semibold text-slate-800">${item.name} <span class="text-[10px] text-slate-400">(${item.unit})</span></td>
+                        <td class="px-2 py-2 text-slate-500">${item.category}</td>
+                        <td class="px-2 py-2 text-right font-semibold text-slate-500">${snap.prevQty}</td>
+                        <td class="px-3 sm:px-4 py-2 text-right font-extrabold ${isLow ? 'text-rose-600' : 'text-miv-900'}">
+                          ${snap.newQty} ${isLow ? '⚠️' : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function printExecutiveReport() {
+      const reportHtml = document.getElementById('report-farms-container').innerHTML;
+      const meta = document.getElementById('print-meta').textContent;
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="UTF-8" />
+            <title>MIV Inventory Executive Report</title>
+            <script src="https://cdn.tailwindcss.com"><\/script>
+            <style>
+              body { font-family: 'Inter', Arial, sans-serif; padding: 24px; color: #1f1b2e; background: #fff; }
+              .print-card { border: 1px solid #d1c4e9; border-radius: 12px; overflow: hidden; margin-bottom: 20px; page-break-inside: avoid; }
+              @media print { body { padding: 0; } }
+            </style>
+          </head>
+          <body>
+            <div style="border-bottom: 2px solid #4A148C; padding-bottom: 10px; margin-bottom: 18px;">
+              <h1 style="font-size: 20px; font-weight: 800; color: #4A148C; margin: 0;">MIV INVENTORY EXECUTIVE REPORT</h1>
+              <p style="font-size: 12px; color: #64748b; margin: 4px 0 0;">${meta}</p>
+            </div>
+            ${reportHtml}
+            <script>
+              window.onload = function() {
+                setTimeout(function() { window.print(); }, 350);
+              };
+            <\/script>
+          </body>
+          </html>
+        `);
+        printWin.document.close();
+      } else {
+        window.print();
+      }
+    }
+
+    function buildWhatsAppReportText() {
+      const sel = document.getElementById('report-filter-farm').value;
+      const farmsToShow = sel === 'all' ? db.farms : db.farms.filter(f => f.id === sel);
+      let lines = [`*📊 MIV INVENTORY REPORT*`, `📅 Date: ${new Date().toISOString().split('T')[0]}`, ''];
+      farmsToShow.forEach(farm => {
+        const latest = getLatestFarmLog(farm.id);
+        const prevLog = getPreviousFarmLog(farm.id);
+        lines.push(`*🏡 ${farm.name}* (${prevLog ? 'Prev: ' + prevLog.date + ' | ' : ''}${latest ? 'Updated: ' + latest.date : 'No Log'})`);
+        ['Medicine', 'Vaccines', 'Pesticides'].forEach(cat => {
+          const items = sortItemsAlpha(db.items.filter(i => i.category === cat));
+          if (items.length) {
+            lines.push(`_${cat}_`);
+            items.forEach(item => {
+              const snap = getItemStockSnapshot(farm.id, item.id);
+              const warn = snap.newQty <= (item.minStock || 0) ? ' ⚠️' : '';
+              lines.push(`• ${item.name}: Prev ${snap.prevQty} → *${snap.newQty} ${item.unit}*${warn}`);
+            });
+          }
+        });
+        lines.push('');
+      });
+      return lines.join('\n');
+    }
+
+    function shareReportWhatsApp() {
+      const text = encodeURIComponent(buildWhatsAppReportText());
+      window.open(`https://wa.me/?text=${text}`, '_blank');
+    }
+
+    function copyReportText() {
+      copyToClipboard(buildWhatsAppReportText(), 'Report text copied!');
+    }
+
+    // =========================================================================
+    // TAB 4: ADMIN PANEL
+    // =========================================================================
+    function switchAdminSubTab(sub) {
+      currentAdminSubTab = sub;
+      document.querySelectorAll('.asub-btn').forEach(b => {
+        b.className = 'asub-btn px-3 py-1.5 rounded-full text-xs font-bold bg-miv-100 text-miv-800 whitespace-nowrap';
+      });
+      const active = document.getElementById(`asub-${sub}`);
+      if (active) active.className = 'asub-btn px-3 py-1.5 rounded-full text-xs font-bold bg-miv-700 text-white whitespace-nowrap';
+      renderAdminContent();
+    }
+
+    function renderAdminContent() {
+      const container = document.getElementById('admin-content');
+      if (currentAdminSubTab === 'farms') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl card-elev p-4 space-y-3">
+            <h3 class="text-sm font-extrabold text-miv-900">Manage Farms (Groups)</h3>
+            <div class="flex gap-2">
+              <input id="new-farm-name" type="text" placeholder="New farm name..." class="flex-1 px-3 py-2 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-miv-500" />
+              <button onclick="addFarm()" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white text-xs font-bold">+ Add</button>
+            </div>
+            <div class="divide-y divide-purple-50">
+              ${db.farms.map(f => `
+                <div class="py-2.5 flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-800">${f.name}</span>
+                  <button onclick="deleteFarm('${f.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">Delete</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (currentAdminSubTab === 'items') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl card-elev p-4 space-y-3">
+            <h3 class="text-sm font-extrabold text-miv-900">Manage Inventory Items</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="new-item-name" type="text" placeholder="Item name..." class="px-3 py-2 rounded-xl border border-purple-200 text-xs" />
+              <select id="new-item-cat" class="px-3 py-2 rounded-xl border border-purple-200 text-xs bg-white">
+                <option value="Medicine">Medicine</option>
+                <option value="Vaccines">Vaccines</option>
+                <option value="Pesticides">Pesticides</option>
+              </select>
+              <select id="new-item-unit" class="px-3 py-2 rounded-xl border border-purple-200 text-xs bg-white">
+                ${db.units.map(u => `<option value="${u}">${u}</option>`).join('')}
+              </select>
+              <input id="new-item-min" type="number" placeholder="Min stock alert (e.g. 10)" class="px-3 py-2 rounded-xl border border-purple-200 text-xs" />
+            </div>
+            <button onclick="addItem()" class="ripple w-full py-2.5 rounded-xl bg-miv-700 text-white text-xs font-bold">+ Add Item</button>
+            <div class="divide-y divide-purple-50 pt-2">
+              ${sortItemsAlpha(db.items).map(i => `
+                <div class="py-2 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="font-bold text-slate-800">${i.name}</div>
+                    <div class="text-[10px] text-slate-500">${i.category} &bull; ${i.unit} &bull; Min: ${i.minStock || 0}</div>
+                  </div>
+                  <button onclick="deleteItem('${i.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">Delete</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (currentAdminSubTab === 'units') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl card-elev p-4 space-y-3">
+            <h3 class="text-sm font-extrabold text-miv-900">Manage Measurement Units</h3>
+            <div class="flex gap-2">
+              <input id="new-unit-name" type="text" placeholder="e.g. Box, Gallon..." class="flex-1 px-3 py-2 rounded-xl border border-purple-200 text-xs" />
+              <button onclick="addUnit()" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white text-xs font-bold">+ Add</button>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${db.units.map(u => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-miv-50 border border-purple-200 text-xs font-bold text-miv-800">
+                  ${u}
+                  <button onclick="deleteUnit('${u}')" class="text-rose-500 hover:text-rose-700 font-extrabold">&times;</button>
+                </span>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (currentAdminSubTab === 'security') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl card-elev p-4 space-y-3">
+            <h3 class="text-sm font-extrabold text-miv-900">Security Settings</h3>
+            <p class="text-xs text-slate-500">Update the password used for Admin Mode and Log Amend/Delete actions.</p>
+            <input id="new-admin-pwd" type="password" placeholder="New password" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 text-xs" />
+            <button onclick="updateAdminPassword()" class="ripple w-full py-2.5 rounded-xl bg-miv-700 text-white text-xs font-bold">Update Password</button>
+          </div>
+        `;
+      }
+    }
+
+    async function addFarm() {
+      const name = document.getElementById('new-farm-name').value.trim();
+      if (!name) return;
+      db.farms.push({ id: 'f-' + Date.now(), name, code: name.slice(0, 3).toUpperCase() });
+      await syncToDropbox(false);
+      renderAdminContent();
+      showToast('Farm added!', 'success');
+    }
+
+    async function deleteFarm(id) {
+      db.farms = db.farms.filter(f => f.id !== id);
+      await syncToDropbox(false);
+      renderAdminContent();
+      showToast('Farm removed', 'info');
+    }
+
+    async function addItem() {
+      const name = document.getElementById('new-item-name').value.trim();
+      if (!name) return;
+      db.items.push({
+        id: 'i-' + Date.now(),
+        name,
+        category: document.getElementById('new-item-cat').value,
+        unit: document.getElementById('new-item-unit').value,
+        minStock: Number(document.getElementById('new-item-min').value) || 0
+      });
+      await syncToDropbox(false);
+      renderAdminContent();
+      showToast('Item added!', 'success');
+    }
+
+    async function deleteItem(id) {
+      db.items = db.items.filter(i => i.id !== id);
+      await syncToDropbox(false);
+      renderAdminContent();
+      showToast('Item removed', 'info');
+    }
+
+    async function addUnit() {
+      const u = document.getElementById('new-unit-name').value.trim();
+      if (!u || db.units.includes(u)) return;
+      db.units.push(u);
+      await syncToDropbox(false);
+      renderAdminContent();
+      showToast('Unit added!', 'success');
+    }
+
+    async function deleteUnit(u) {
+      db.units = db.units.filter(x => x !== u);
+      await syncToDropbox(false);
+      renderAdminContent();
+    }
+
+    async function updateAdminPassword() {
+      const pwd = document.getElementById('new-admin-pwd').value.trim();
+      if (!pwd) return showToast('Enter a valid password', 'error');
+      db.adminPassword = pwd;
+      await syncToDropbox(false);
+      showToast('Admin password updated!', 'success');
+      document.getElementById('new-admin-pwd').value = '';
+    }
+
+    // =========================================================================
+    // BOOT INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      parseSyncLinkOnBoot();
+      renderEntryView();
+      hydrateFromDropbox(false);
+      // Non-destructive background polling every 30s
+      pollTimer = setInterval(() => hydrateFromDropbox(true), 30000);
+    });
+  </script>
+</body>
+</html>
