@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MIV Inventory Report</title>
+  <!-- Android / iOS PWA Standalone Meta Tags -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MIV Inventory" />
+  <meta name="theme-color" content="#4A148C" />
+  <meta name="application-name" content="MIV Inventory" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="Gemini_Generated_Image_cc975942fafd7c41.jpeg" />
+  <link id="pwa-favicon" rel="icon" type="image/jpeg" href="Gemini_Generated_Image_cc975942fafd7c41.jpeg" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -1573,7 +1582,53 @@
     // =========================================================================
     // BOOT INITIALIZATION
     // =========================================================================
+    function injectPWAManifest() {
+      try {
+        // Resolve uploaded icon URL relative to current page (or fallback to inline SVG)
+        const iconUrl = new URL('Gemini_Generated_Image_cc975942fafd7c41.jpeg', window.location.href).href;
+        const manifest = {
+          name: 'MIV Inventory Report',
+          short_name: 'MIV Inventory',
+          description: 'Automated Farm Inventory Report & Dropbox Cloud Sync',
+          start_url: window.location.pathname || './',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#4A148C',
+          theme_color: '#4A148C',
+          icons: [
+            {
+              src: iconUrl,
+              sizes: '192x192',
+              type: 'image/jpeg',
+              purpose: 'any maskable'
+            },
+            {
+              src: iconUrl,
+              sizes: '512x512',
+              type: 'image/jpeg',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestURL = URL.createObjectURL(blob);
+
+        let link = document.querySelector('link[rel="manifest"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'manifest';
+          document.head.appendChild(link);
+        }
+        link.href = manifestURL;
+      } catch (e) {
+        console.warn('PWA manifest injection skipped:', e);
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      injectPWAManifest();
       parseSyncLinkOnBoot();
       renderEntryView();
       hydrateFromDropbox(false);
