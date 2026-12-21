@@ -960,25 +960,11 @@
                   <div class="p-3.5 sm:px-4 flex items-center justify-between gap-3">
                     <div class="min-w-0 flex-1">
                       <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${item.name}</div>
-                      <div class="text-[11px] text-slate-500 mt-0.5">Unit: <span class="font-semibold text-miv-700">${item.unit}</span></div>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <div class="text-center px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 min-w-[66px]">
-                        <div class="text-[9px] font-bold text-slate-400 uppercase">Prev</div>
-                        <div class="text-xs font-extrabold text-slate-700">${prevQty}</div>
-                        <div class="text-[8px] font-medium text-slate-400 leading-tight">${latestLog ? latestLog.date : 'No date'}</div>
-                      </div>
-                      <div class="text-center">
-                        <div class="text-[9px] font-bold text-miv-600 uppercase mb-0.5">New Count</div>
-                        <input
-                          type="number"
-                          step="any"
-                          data-item-id="${item.id}"
-                          value="${draftVal}"
-                          oninput="handleDraftInput('${item.id}', this.value)"
-                          placeholder="${prevQty}"
-                          class="entry-qty-input w-20 px-2.5 py-1.5 rounded-xl border-2 border-purple-200 bg-miv-50/40 text-center text-sm font-extrabold text-miv-900 focus:outline-none focus:border-miv-600 focus:bg-white transition"
-                        />
+                      <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                        <span>Unit:</span>
+                        <select onchange="updateEntryItemUnit('${item.id}', this.value)" class="font-semibold text-miv-700 bg-miv-50 border border-purple-200 rounded-md px-1.5 py-0.5 text-[11px] focus:outline-none focus:ring-1 focus:ring-miv-500">
+                          ${db.units.map(u => `<option value="${u}" ${u === item.unit ? 'selected' : ''}>${u}</option>`).join('')}
+                        </select>
                       </div>
                     </div>
                   </div>
@@ -992,6 +978,14 @@
 
     function handleDraftInput(itemId, value) {
       lastLocalDraft[`${selectedFarmId}_${itemId}`] = value;
+    }
+
+    async function updateEntryItemUnit(itemId, newUnit) {
+      const item = db.items.find(i => i.id === itemId);
+      if (!item || item.unit === newUnit) return;
+      item.unit = newUnit;
+      await syncToDropbox(false);
+      showToast(`Unit updated to ${newUnit}`, 'success');
     }
 
     function openUserAddItemModal() {
@@ -1165,34 +1159,37 @@
     }
 
     function requestAmendLog(logId) {
-      promptPassword('Amend Inventory Log', () => {
-        const log = db.logs.find(l => l.id === logId);
-        if (!log) return;
-        openModal(`
-          <div class="p-4 bg-miv-700 text-white flex items-center justify-between shrink-0">
-            <div>
-              <h3 class="text-sm font-extrabold">Amend Log: ${log.farmName}</h3>
-              <p class="text-[11px] text-purple-200">${log.date}</p>
-            </div>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">&times;</button>
+      const log = db.logs.find(l => l.id === logId);
+      if (!log) return;
+      openModal(`
+        <div class="p-4 bg-miv-700 text-white flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-sm font-extrabold">Amend Log: ${log.farmName}</h3>
+            <p class="text-[11px] text-purple-200">${log.date}</p>
           </div>
-          <div class="p-4 overflow-y-auto space-y-2.5">
-            ${log.entries.map((e, idx) => `
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <div class="min-w-0">
-                  <div class="font-bold text-slate-800 truncate">${e.itemName}</div>
-                  <div class="text-[10px] text-slate-400">Prev: ${e.prevQty} ${e.unit}</div>
-                </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">&times;</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-2.5">
+          ${log.entries.map((e, idx) => `
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-slate-800 truncate">${e.itemName}</div>
+                <div class="text-[10px] text-slate-400">Prev: ${e.prevQty} ${e.unit}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <select id="amend-unit-${idx}" class="px-1.5 py-1.5 rounded-lg border border-purple-200 bg-white text-[11px] font-semibold text-miv-800 focus:outline-none focus:ring-1 focus:ring-miv-500">
+                  ${db.units.map(u => `<option value="${u}" ${u === e.unit ? 'selected' : ''}>${u}</option>`).join('')}
+                </select>
                 <input type="number" step="any" id="amend-${idx}" value="${e.newQty}" class="w-20 px-2 py-1.5 rounded-lg border border-purple-200 text-center font-bold text-miv-900" />
               </div>
-            `).join('')}
-          </div>
-          <div class="p-4 border-t border-slate-100 flex gap-2 justify-end shrink-0">
-            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500">Cancel</button>
-            <button onclick="saveAmendedLog('${log.id}')" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white text-xs font-bold">Save Changes</button>
-          </div>
-        `);
-      });
+            </div>
+          `).join('')}
+        </div>
+        <div class="p-4 border-t border-slate-100 flex gap-2 justify-end shrink-0">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500">Cancel</button>
+          <button onclick="saveAmendedLog('${log.id}')" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white text-xs font-bold">Save Changes</button>
+        </div>
+      `);
     }
 
     async function saveAmendedLog(logId) {
@@ -1201,6 +1198,8 @@
       log.entries.forEach((e, idx) => {
         const val = document.getElementById(`amend-${idx}`)?.value;
         if (val !== undefined && val !== '' && !isNaN(val)) e.newQty = Number(val);
+        const unitVal = document.getElementById(`amend-unit-${idx}`)?.value;
+        if (unitVal) e.unit = unitVal;
       });
       closeModal();
       await syncToDropbox(false);
@@ -1396,7 +1395,10 @@
                     <div class="font-bold text-slate-800">${i.name}</div>
                     <div class="text-[10px] text-slate-500">${i.category} &bull; ${i.unit} &bull; Min: ${i.minStock || 0}</div>
                   </div>
-                  <button onclick="deleteItem('${i.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">Delete</button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openEditItemModal('${i.id}')" class="px-2.5 py-1 rounded-lg bg-miv-100 text-miv-800 text-[11px] font-bold">Edit</button>
+                    <button onclick="deleteItem('${i.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">Delete</button>
+                  </div>
                 </div>
               `).join('')}
             </div>
@@ -1468,6 +1470,66 @@
       await syncToDropbox(false);
       renderAdminContent();
       showToast('Item removed', 'info');
+    }
+
+    function openEditItemModal(id) {
+      const item = db.items.find(i => i.id === id);
+      if (!item) return;
+      openModal(`
+        <div class="p-4 bg-gradient-to-r from-miv-800 to-miv-600 text-white flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-sm font-extrabold">Edit Item</h3>
+            <p class="text-[11px] text-purple-200">${item.name}</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">&times;</button>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="font-bold text-miv-900 block mb-1">Item Name</label>
+            <input id="e-item-name" type="text" value="${item.name}" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="font-bold text-miv-900 block mb-1">Category</label>
+              <select id="e-item-cat" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white">
+                <option value="Medicine" ${item.category === 'Medicine' ? 'selected' : ''}>Medicine</option>
+                <option value="Vaccines" ${item.category === 'Vaccines' ? 'selected' : ''}>Vaccines</option>
+                <option value="Pesticides" ${item.category === 'Pesticides' ? 'selected' : ''}>Pesticides</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-miv-900 block mb-1">Unit</label>
+              <select id="e-item-unit" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-white">
+                ${db.units.map(u => `<option value="${u}" ${u === item.unit ? 'selected' : ''}>${u}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="font-bold text-miv-900 block mb-1">Min Stock Alert</label>
+            <input id="e-item-min" type="number" value="${item.minStock || 0}" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-miv-500" />
+          </div>
+          <div class="flex gap-2 justify-end pt-1">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl font-bold text-slate-500">Cancel</button>
+            <button onclick="saveEditedItem('${item.id}')" class="ripple px-4 py-2 rounded-xl bg-miv-700 text-white font-bold">Save Changes</button>
+          </div>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('e-item-name')?.focus(), 50);
+    }
+
+    async function saveEditedItem(id) {
+      const item = db.items.find(i => i.id === id);
+      if (!item) return;
+      const name = document.getElementById('e-item-name').value.trim();
+      if (!name) return showToast('Please enter item name', 'error');
+      item.name = name;
+      item.category = document.getElementById('e-item-cat').value;
+      item.unit = document.getElementById('e-item-unit').value;
+      item.minStock = Number(document.getElementById('e-item-min').value) || 0;
+      closeModal();
+      await syncToDropbox(false);
+      renderAdminContent();
+      showToast('Item updated & synced!', 'success');
     }
 
     async function addUnit() {
