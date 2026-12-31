@@ -826,7 +826,11 @@
     }
 
     function getPreviousFarmLog(farmId) {
-      return getSortedFarmLogs(farmId)[1] || null;
+      const farmLogs = getSortedFarmLogs(farmId);
+      const latest = farmLogs[0] || null;
+      if (!latest) return null;
+      // Find the most recent log from a strictly earlier date than the latest log
+      return farmLogs.find(l => String(l.date || '') < String(latest.date || '')) || null;
     }
 
     function getPrevQtyForItem(farmId, itemId) {
@@ -839,12 +843,12 @@
     function getItemStockSnapshot(farmId, itemId) {
       const farmLogs = getSortedFarmLogs(farmId);
       const latest = farmLogs[0] || null;
-      const prevLog = farmLogs[1] || null;
+      const prevLog = getPreviousFarmLog(farmId);
       if (!latest) return { prevQty: 0, newQty: 0, variance: 0 };
       const latestEntry = (latest.entries || []).find(e => e.itemId === itemId);
       const prevEntry = prevLog ? (prevLog.entries || []).find(e => e.itemId === itemId) : null;
       const newQty = latestEntry ? (Number(latestEntry.newQty) || 0) : 0;
-      // Strictly follow the actual previous log report; if no previous log exists, show 0
+      // Strictly follow the actual previous date's log report; if no previous date exists, show 0
       const prevQty = prevEntry ? (Number(prevEntry.newQty) || 0) : 0;
       return { prevQty, newQty, variance: newQty - prevQty };
     }
