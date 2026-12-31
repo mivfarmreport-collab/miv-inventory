@@ -1342,7 +1342,9 @@
             <script src="https://cdn.tailwindcss.com"><\/script>
             <style>
               body { font-family: 'Inter', Arial, sans-serif; padding: 24px; color: #1f1b2e; background: #fff; }
-              .print-card { border: 1px solid #d1c4e9; border-radius: 12px; overflow: hidden; margin-bottom: 20px; page-break-inside: avoid; }
+              .print-card { border: 1px solid #d1c4e9; border-radius: 12px; overflow: visible; margin-bottom: 20px; }
+              thead { display: table-header-group; }
+              tr { page-break-inside: avoid; break-inside: avoid; }
               @media print { body { padding: 0; } }
             </style>
           </head>
